@@ -1,0 +1,9 @@
+{
+  "name": "disk-explorer",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Interactive Linux disk usage explorer (requires Python 3 and curses)",
+  "os": ["linux"],
+  "bin": {"disk-explorer": "explorer.py"},
+  "files": ["explorer.py"]
+}
