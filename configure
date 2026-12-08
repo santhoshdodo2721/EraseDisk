@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+project_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
+launcher="$HOME/.local/bin/EraseDisk"
+source="$project_dir/explorer.py"
+
+mkdir -p -- "$(dirname -- "$launcher")"
+if [[ -L "$launcher" && "$(readlink -- "$launcher")" == "$source" ]]; then
+    printf 'EraseDisk is already configured.\n'
+else
+    ln -sT -- "$source" "$launcher"
+    printf 'Configured %s\n' "$launcher"
+fi
+
+case ":$PATH:" in
+    *":$HOME/.local/bin:"*) printf 'Run EraseDisk from any directory.\n' ;;
+    *) printf 'Add %s to your PATH to run EraseDisk by name.\n' "$HOME/.local/bin" ;;
+esac

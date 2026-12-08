@@ -8,9 +8,27 @@ EraseDisk is an interactive Linux terminal app for finding what takes up disk sp
 
 This demo capture shows an earlier build of the whole-system tree. The current release has the compact EraseDisk header, blinking robot, and **EraseDisk Fastfetch** dashboard. Values come from the computer running the app.
 
-## Quick start
+## Install with npm
 
-You need Linux, Python 3.8 or later with curses, and an interactive terminal. GIO (`gio`) is needed for moving items to your desktop Trash.
+Requires Linux, npm, and Python 3.8 or later with curses. Moving files to desktop Trash also requires GIO (`gio`).
+
+```bash
+npm install erasedisk
+npm exec -- EraseDisk --read-only
+```
+
+Run these commands from the folder where you want to install the package. Reuse `npm exec -- EraseDisk` from that folder to launch with file removal enabled. With no directory argument, EraseDisk opens at `/`.
+
+To type `EraseDisk` directly from any directory, install it globally instead:
+
+```bash
+npm install -g erasedisk
+EraseDisk --read-only
+```
+
+[EraseDisk on npm](https://www.npmjs.com/package/erasedisk)
+
+## Run from source
 
 ```bash
 git clone https://github.com/santhoshdodo2721/EraseDisk.git
@@ -26,6 +44,10 @@ With no directory argument, EraseDisk starts at `/` and scans mounted storage th
 | `python3 explorer.py` | The whole-system tree with removal enabled |
 | `python3 explorer.py --disks` | The mounted-filesystem selector |
 | `python3 explorer.py --no-motion` | The whole-system tree with animations disabled |
+
+Run `./configure` from the cloned repository to link `EraseDisk` into `~/.local/bin`. With that directory on your PATH, you can launch it from anywhere.
+
+On Arch Linux, run `makepkg -si` from the repository to install the native package and launch it with `EraseDisk`.
 
 ## Browse, search, and inspect
 
@@ -99,4 +121,4 @@ Press **i** and use **1–5** or **← / →** to switch views.
 
 ## Build packages and run tests
 
-Run `python3 -m unittest discover -s tests` to run the test suite. Use `npm pack` to create a local npm tarball or `makepkg` on Arch Linux to build a local package. Both packages provide the `disk-explorer` command.
+Run `python3 -m unittest discover -s tests` to run the test suite. Use `npm pack` to create a local npm tarball or `makepkg` on Arch Linux to build a local package. Both packages provide the `EraseDisk` command.
