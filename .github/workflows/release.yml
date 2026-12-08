@@ -1,0 +1,60 @@
+name: Publish EraseDisk on GitHub
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  packages: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          registry-url: https://npm.pkg.github.com
+          scope: '@santhoshdodo2721'
+
+      - name: Build and verify release tarball
+        id: build
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s tests
+          version=$(node -p "require('./package.json').version")
+          mkdir release-assets
+          tarball=$(npm pack --silent --pack-destination release-assets)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tarball=release-assets/$tarball" >> "$GITHUB_OUTPUT"
+
+      - name: Publish to GitHub Packages
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(node -p "require('./package.json').version")
+          npm pkg set 'name=@santhoshdodo2721/erasedisk'
+          if npm view "@santhoshdodo2721/erasedisk@$version" version --registry=https://npm.pkg.github.com >/dev/null 2>&1; then
+            echo "Version $version is already in GitHub Packages."
+          else
+            npm publish --registry=https://npm.pkg.github.com
+          fi
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.build.outputs.version }}
+          TARBALL: ${{ steps.build.outputs.tarball }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if gh release view "v$VERSION" >/dev/null 2>&1; then
+            gh release upload "v$VERSION" "$TARBALL"
+          else
+            gh release create "v$VERSION" "$TARBALL" --target "$GITHUB_SHA" \
+              --title "EraseDisk $VERSION" --generate-notes
+          fi

@@ -1,9 +1,20 @@
 {
-  "name": "disk-explorer",
+  "name": "erasedisk",
   "version": "0.1.0",
-  "private": true,
   "description": "EraseDisk terminal disk explorer with a built-in Fastfetch dashboard (requires Python 3 and curses)",
-  "os": ["linux"],
-  "bin": {"disk-explorer": "explorer.py"},
-  "files": ["explorer.py"]
+  "os": [
+    "linux"
+  ],
+  "bin": {
+    "EraseDisk": "explorer.py",
+    "disk-explorer": "explorer.py"
+  },
+  "files": [
+    "explorer.py",
+    "docs/erasedisk-demo.png"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/santhoshdodo2721/EraseDisk.git"
+  }
 }
