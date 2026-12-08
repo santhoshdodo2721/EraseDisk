@@ -378,6 +378,7 @@ def ui(win, args):
     rows = []
     disks = args.disks
     index = 0
+    viewport = 0
     stop = threading.Event()
 
     events = parents = tree = done = volumes = space = None
@@ -494,10 +495,14 @@ def ui(win, args):
 
     refresh()
     input_frame = False
+    last_scan_update = 0
     while True:
         # Paint the result of a user action before spending another slice on scan events.
-        deadline = time.monotonic() + (0 if input_frame else .008)
-        input_frame = False
+        frame_start = time.monotonic()
+        budget = .003 if not input_frame or frame_start-last_scan_update >= .05 else 0
+        if budget:
+            last_scan_update = frame_start
+        deadline = frame_start+budget
         while time.monotonic() < deadline:
             try:
                 event, p, n = events.get_nowait()
@@ -535,7 +540,7 @@ def ui(win, args):
             if key != search_key:
                 matches, searched, search_key = [], 0, key
             needle = query.casefold()
-            deadline = time.monotonic()+0.005
+            deadline = time.monotonic()+(.001 if input_frame else .003)
             while searched < len(scanned) and time.monotonic() < deadline:
                 node = scanned[searched]
                 searched += 1
@@ -572,10 +577,12 @@ def ui(win, args):
         side = min(54,max(30,w//3)) if w >= 80 and h >= 23 else 0
         edge = w-side-2
         banner = edge >= 48 and h >= 20
-        header = 0
-        top = 5+header
+        top = 5
         visible = max(1, h-top-4)
-        start = max(0, index-visible+1)
+        viewport = max(0,min(viewport,index,length-visible))
+        if index >= viewport+visible:
+            viewport = index-visible+1
+        start = viewport
         selected = rows[index][0] if rows and not disks else None
         if not details:
             win.erase()
@@ -596,16 +603,16 @@ def ui(win, args):
             put(2, f'{status}   {len(parents):,} entries', accent,label_x,edge-label_x)
             title = 'Find · type a path or name' if finding and not query else f'Find: {query}  ({len(rows):,} matches)' if query else 'Mounted disks' if disks else 'File tree'
             heading = f'╭─ {title} '
-            put(header+3, cells(heading,edge)+'─'*max(0,edge-len(heading))+'╮', ink)
+            put(3, cells(heading,edge)+'─'*max(0,edge-len(heading))+'╮', ink)
             col = max(10,min(58,edge-17,edge*52//100))
             bars = min(12,max(0,edge-col-19))
-            put(header+4,'Mount · filesystem · capacity / used / available' if disks else 'Name',curses.A_BOLD,2,edge-3)
+            put(4,'Mount · filesystem · capacity / used / available' if disks else 'Name',curses.A_BOLD,2,edge-3)
             if not disks and edge >= 24:
-                put(header+4,'  Content' if logical else 'Allocated',curses.A_BOLD,col,9)
-                put(header+4,'Share',curses.A_BOLD,col+11)
+                put(4,'  Content' if logical else 'Allocated',curses.A_BOLD,col,9)
+                put(4,'Share',curses.A_BOLD,col+11)
                 if edge-col > 40:
-                    put(header+4,'Scan note',curses.A_BOLD,col+19+bars)
-            for y in range(header+4,h-4):
+                    put(4,'Scan note',curses.A_BOLD,col+19+bars)
+            for y in range(4,h-4):
                 put(y,'│',ink,edge)
                 put(y,'│',ink)
             put(h-4, '╰'+'─'*max(0,edge-1)+'╯',ink)
@@ -836,6 +843,7 @@ def ui(win, args):
             try:
                 key = win.get_wch()
             except curses.error:
+                input_frame = False
                 continue
             input_frame = True
             if key in (curses.KEY_DOWN,curses.KEY_UP,curses.KEY_NPAGE,curses.KEY_PPAGE):
