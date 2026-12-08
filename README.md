@@ -1,41 +1,79 @@
-# Terminal Disk Explorer
+# EraseDisk
 
-Run `./explorer.py --read-only` in a Linux terminal. Python 3.8+ with curses is required. Omit `--read-only` to enable removal. Use `--disks` to start at the mount selector.
+EraseDisk is an interactive Linux terminal app for finding what takes up disk space. Browse your filesystem, search scanned paths, preview files, and remove selected items. A live system dashboard sits alongside the file tree.
 
-| Control | Action |
+## Terminal interface
+
+This annotated preview uses example values. The running app scans your actual filesystem and reads live system metrics.
+
+```text
+ Disk Explorer / Whole system / Read only
+ Browsing /
+ Scan finished · partial totals
+
+ ╭─ File tree ───────────────────────╮    ╭─ System ───────────────────╮
+ │ Name              Allocated Share │    │ CPU      12%  ━━━┄┄┄┄┄┄┄  │
+ │ ▾ 📂 /              50.3 GiB 100% │    │ Memory   58%  ━━━━━━┄┄┄┄   │
+ │   ▸ 📁 usr          19.6 GiB  39% │    ╰────────────────────────────╯
+ │   ▸ 📁 home         13.5 GiB  27% │    Disk space    Selection
+ │   ▸ 📁 var           1.3 GiB   3% │    Runtime       Help
+ ╰───────────────────────────────────╯
+ Selected  /home
+ ? All controls   q Quit
+```
+
+## Quick start
+
+You need Linux, Python 3.8 or later with curses, and an interactive terminal. GIO (`gio`) is needed for moving items to your desktop Trash.
+
+```bash
+git clone https://github.com/santhoshdodo2721/EraseDisk.git
+cd EraseDisk
+python3 explorer.py --read-only
+```
+
+With no directory argument, EraseDisk starts at `/` and scans mounted storage that your account can access. Sizes update as the scan progresses.
+
+| Command | Opens |
 | --- | --- |
-| ↑ / ↓ or j / k | Select an entry |
-| Enter or click disclosure arrow | Expand or collapse |
-| c | Collapse all folders, clear search, and return to the root |
-| / | Find scanned paths as you type. Use ↑/↓ to select matches, Enter to keep results, and Esc to cancel editing or clear the filter |
-| a / s / h | Switch size mode, sibling sort or hidden visibility |
-| D / o / r | Select a mount, open a directory or refresh |
-| t / X | Review Trash or permanent removal |
-| ? / q | Show controls or quit |
+| `python3 explorer.py --read-only "$HOME"` | Your home folder with removal disabled |
+| `python3 explorer.py` | The whole-system tree with removal enabled |
+| `python3 explorer.py --disks` | The mounted-filesystem selector |
+| `python3 explorer.py --no-motion` | The whole-system tree with animations disabled |
 
-With an explicit directory argument, scanning stays within the selected mount and counts hidden entries even when hidden from view. Content counts regular file lengths per name. Allocation includes directory metadata and credits each hard-linked inode to its first encountered name. Shared blocks, snapshots and compression affect reclaimable space. Percentages use the current known root total. Read errors and skipped mounts mark totals incomplete.
+## Browse, search, and inspect
 
-Trash uses GIO. Restore through your desktop Trash interface. Trashed items usually occupy space until emptied. Permanent removal has no application undo. Directory removal may partially succeed before an error. The app refreshes after either operation. Identity checks reduce stale-selection mistakes. Path-based operations can race with concurrent directory changes.
+| Key | Action |
+| --- | --- |
+| **↑ / ↓** or **j / k** | Move through tree entries |
+| **Enter** | Expand or collapse a folder, or preview a regular file |
+| **v** | Preview up to 64 KiB as text or hexadecimal |
+| **/** | Search scanned paths, including collapsed folders. Use **↑ / ↓** to select matches and **Enter** to keep the filter |
+| **Esc** | Leave a preview, cancel editing Find, or clear an active filter |
+| **c** | Collapse every folder, clear Find, and select the root |
+| **s** / **a** / **h** | Switch sort order, size mode, or dotfile visibility |
+| **D** / **o** / **r** | Browse mounts, open a directory by path, or rescan |
+| **i** | Open the system overview |
+| **?** / **q** | Open keyboard help or quit |
 
-Run tests with `python3 -m unittest discover -s tests`. Run `npm pack` to create a local package, then install its tarball with npm. The installed command is `disk-explorer`. On Arch, run `makepkg` in the project directory to build the local package.
+Press **i** for the animated system dashboard. Use **← / →** or **1–5** to switch between **Overview**, **Hardware**, **Storage**, **Network**, and **Power**. Use **↑ / ↓** or **Page Up / Page Down** to scroll. The main tree shows a system sidebar when the terminal has at least 80 columns and 23 rows. Sensor readings depend on what Linux exposes.
 
-At 80 columns and 23 rows the dashboard shows live system information beside the tree. In smaller windows, press `i` for system readings. Press `i` for the scrollable system overview and again to return. Use `--no-motion` to disable scan animation and folder reveals.
+## Remove files or folders
 
-### Test on your own Linux PC
+Once scanning finishes, select an item and choose an action.
 
-Open a terminal in the directory containing `explorer.py` and run
-`python3 explorer.py --read-only "$HOME"`. The tree scans that directory. Press
-`i` to inspect hardware, block devices, graphics drivers, network counters,
-power, temperature and mounted filesystems. Use Page Down to browse the report.
-Values come from the running Linux system. Containers and virtual machines
-expose their own view, so launch from your desktop terminal to inspect the PC.
-Unavailable sensors are identified in the report. Folder, document and link
-icons use your terminal's Unicode font.
+- **t** shows a confirmation. Type `TRASH` to move the item to desktop Trash using GIO. Restore it from your desktop Trash if needed.
+- **X** shows a confirmation. Type `DELETE` to permanently remove the item. Deleting a directory includes its contents and has no undo in EraseDisk.
 
-### Browse the whole PC
+Both confirmations show the selected path. The browsing root, mount points, and directories containing mounts are protected. The tree refreshes after an attempted operation.
 
-Run `python3 explorer.py` (or use `--system`) to start at Linux's filesystem root and include mounted storage. Use `--system --read-only` for inspection alone. The scanner skips virtual and memory-backed mounts, reports unreadable entries, and avoids repeated directory identities. Account permissions apply. Whole-system scans can take time and memory on large disks.
+## Read the size and scan columns
 
-Select a regular file and press **v** for a text or hexadecimal preview (first 64 KiB). Press **Esc** to return. Once scanning finishes, **t** moves the selected item to Trash and **X** permanently removes it after typed confirmation. Removing a directory includes its contents. The browsing root, mount points and directories containing mounts are protected.
+- **Allocated** measures disk blocks and counts hard-linked storage once. **Content** measures regular file lengths. **Share** shows the item's portion of the scanned root total.
+- A **partial total** covers the entries the scanner could measure. **Access denied by Linux** means your account lacks access. You can still expand a parent with readable children.
+- Virtual and memory-backed mounts such as `/proc` and `/sys` stay outside disk totals. Press **Enter** on an excluded mount to browse its names in read-only mode.
+- When you pass an explicit directory, scanning stays on its filesystem. Press **D** to browse other mounts. Snapshots, compression, and shared blocks can affect how much space removal frees.
 
-Press Enter on a directory labeled as an excluded mount to browse its names one level at a time. This read-only listing stays outside disk usage totals. Left goes to its parent and Esc returns to the disk tree. “Access denied by Linux” means the current user cannot read that entry. “Some entries excluded” means a folder total covers only the scanned contents.
+## Build packages and run tests
+
+Run `python3 -m unittest discover -s tests` to run the test suite. Use `npm pack` to create a local npm tarball or `makepkg` on Arch Linux to build a local package. Both packages provide the `disk-explorer` command.
