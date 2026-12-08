@@ -4,23 +4,9 @@ EraseDisk is an interactive Linux terminal app for finding what takes up disk sp
 
 ## Terminal interface
 
-This annotated preview uses example values. The running app scans your actual filesystem and reads live system metrics.
+![EraseDisk demo showing the Linux root tree with icons, allocated sizes, share bars, and scan notes](docs/erasedisk-demo.png)
 
-```text
- ◆ EraseDisk / Whole system / Read only
- Browsing /
- Scan finished · partial totals
-
- ╭─ File tree ───────────────────────╮    ╭─ System ───────────────────╮
- │ Name              Allocated Share │    │ CPU      12%  ━━━┄┄┄┄┄┄┄  │
- │ ▾ 📂 /              50.3 GiB 100% │    │ Memory   58%  ━━━━━━┄┄┄┄   │
- │   ▸ 📁 usr          19.6 GiB  39% │    ╰────────────────────────────╯
- │   ▸ 📁 home         13.5 GiB  27% │    Disk space    Selection
- │   ▸ 📁 var           1.3 GiB   3% │    Runtime       Help
- ╰───────────────────────────────────╯
- Selected  /home
- ? All controls   q Quit
-```
+This demo capture shows an earlier build of the whole-system tree. The current release has the compact EraseDisk header, blinking robot, and **EraseDisk Fastfetch** dashboard. Values come from the computer running the app.
 
 ## Quick start
 
@@ -73,6 +59,43 @@ Both confirmations show the selected path. The browsing root, mount points, and 
 - A **partial total** covers the entries the scanner could measure. **Access denied by Linux** means your account lacks access. You can still expand a parent with readable children.
 - Virtual and memory-backed mounts such as `/proc` and `/sys` stay outside disk totals. Press **Enter** on an excluded mount to browse its names in read-only mode.
 - When you pass an explicit directory, scanning stays on its filesystem. Press **D** to browse other mounts. Snapshots, compression, and shared blocks can affect how much space removal frees.
+
+## Common workflows
+
+### Find a large file and inspect it
+
+1. Start with `python3 explorer.py --read-only "$HOME"`.
+2. Expand a directory with **Enter**, or press **/** and type part of its path.
+3. Move with **↑ / ↓**. In Find, press **Enter** to keep the selected result and filter.
+4. Select a regular file and press **v**. Scroll with **↑ / ↓** or **Page Up / Page Down**, then press **Esc** to return.
+5. Press **c** to clear Find, collapse the tree, and return to its root.
+
+### Inspect another drive
+
+Press **D**, select a mount, and press **Enter**. Press **o** to enter a directory path directly. Press **r** after connecting a drive or changing files outside EraseDisk. The mount selector lists filesystems already mounted by Linux.
+
+### Review your machine
+
+Press **i** and use **1–5** or **← / →** to switch views.
+
+| View | What you can inspect |
+| --- | --- |
+| Overview | Live CPU and memory gauges, CPU history, machine details, disk space, and power summary |
+| Hardware | Machine model, processor, firmware, and graphics adapters |
+| Storage | Block devices and filesystem mount points |
+| Network | Interface state and cumulative received and sent bytes |
+| Power | Battery, power supply, and temperature readings Linux exposes |
+
+### Troubleshooting
+
+| What you see | What to do |
+| --- | --- |
+| The file list is still filling in | Browse while the scan runs. Search covers entries discovered so far. Removal becomes available after the scan finishes |
+| A folder says **Some entries excluded** | Expand it to browse readable entries. Its total covers only scanned contents |
+| A mount has a dash in the size column | Press **Enter** to browse its directory names outside disk accounting. Press **←** for the parent or **Esc** to return |
+| Trash reports an error | Check that `gio` is installed and the filesystem supports Trash. The app reports the failure and refreshes |
+| The sidebar is hidden | Widen the terminal or press **i** for the full Fastfetch screen |
+| The animation is distracting | Pass `--no-motion` at launch |
 
 ## Build packages and run tests
 
