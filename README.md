@@ -7,7 +7,7 @@ EraseDisk is an interactive Linux terminal app for finding what takes up disk sp
 This annotated preview uses example values. The running app scans your actual filesystem and reads live system metrics.
 
 ```text
- Disk Explorer / Whole system / Read only
+ ◆ EraseDisk / Whole system / Read only
  Browsing /
  Scan finished · partial totals
 
@@ -53,10 +53,10 @@ With no directory argument, EraseDisk starts at `/` and scans mounted storage th
 | **c** | Collapse every folder, clear Find, and select the root |
 | **s** / **a** / **h** | Switch sort order, size mode, or dotfile visibility |
 | **D** / **o** / **r** | Browse mounts, open a directory by path, or rescan |
-| **i** | Open the system overview |
+| **i** | Open EraseDisk Fastfetch |
 | **?** / **q** | Open keyboard help or quit |
 
-Press **i** for the animated system dashboard. Use **← / →** or **1–5** to switch between **Overview**, **Hardware**, **Storage**, **Network**, and **Power**. Use **↑ / ↓** or **Page Up / Page Down** to scroll. The main tree shows a system sidebar when the terminal has at least 80 columns and 23 rows. Sensor readings depend on what Linux exposes.
+Press **i** for **EraseDisk Fastfetch**, the built-in animated system dashboard. It reads Linux metrics directly. Use **← / →** or **1–5** to switch between **Overview**, **Hardware**, **Storage**, **Network**, and **Power**. Use **↑ / ↓** or **Page Up / Page Down** to scroll. The main tree shows a system sidebar when the terminal has at least 80 columns and 23 rows. Sensor readings depend on what Linux exposes.
 
 ## Remove files or folders
 

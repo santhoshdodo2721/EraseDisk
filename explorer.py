@@ -20,6 +20,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 
+def robot_face(now, motion):
+    eyes = '- -' if motion and now % 4 < .16 else 'o o'
+    return ('╭───────╮', f'│  {eyes}  │', '╰──┬─┬──╯')
+
+
 def mounts():
     result = {}
     for line in Path('/proc/self/mountinfo').read_text(errors='surrogateescape').splitlines():
@@ -566,7 +571,9 @@ def ui(win, args):
         system.sample(now)
         side = min(54,max(30,w//3)) if w >= 80 and h >= 23 else 0
         edge = w-side-2
-        top = 5
+        banner = edge >= 48 and h >= 20
+        header = 0
+        top = 5+header
         visible = max(1, h-top-4)
         start = max(0, index-visible+1)
         selected = rows[index][0] if rows and not disks else None
@@ -574,26 +581,31 @@ def ui(win, args):
             win.erase()
             mode = 'Read only' if args.read_only else 'Manage files'
             scope = 'Mounted disks' if disks else 'Whole system' if args.system and root == Path('/') else 'Folder'
-            put(0, f' Disk Explorer   /   {scope}   /   {mode}', ink | curses.A_BOLD)
-            put(1, f' Browsing   {root}')
+            label_x = 13 if banner else 1
+            if banner:
+                for y,line in enumerate(robot_face(now,motion)):
+                    put(y,line,accent if y == 1 else ink,1)
+            put(0,'EraseDisk',ink | curses.A_BOLD,label_x)
+            put(0,f'  {scope} · {mode}',curses.A_DIM,label_x+9)
+            put(1,f'Browsing  {root}',0,label_x,edge-label_x)
             status = 'Scan complete' if done else 'Scanning'
             if done and tree and tree.error:
                 status = 'Scan finished · partial totals'
             if motion and not done:
                 status = '⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏'[int(now*10)%10]+' '+status
-            put(2, f' {status}   {len(parents):,} entries', accent)
+            put(2, f'{status}   {len(parents):,} entries', accent,label_x,edge-label_x)
             title = 'Find · type a path or name' if finding and not query else f'Find: {query}  ({len(rows):,} matches)' if query else 'Mounted disks' if disks else 'File tree'
             heading = f'╭─ {title} '
-            put(3, cells(heading,edge)+'─'*max(0,edge-len(heading))+'╮', ink)
+            put(header+3, cells(heading,edge)+'─'*max(0,edge-len(heading))+'╮', ink)
             col = max(10,min(58,edge-17,edge*52//100))
             bars = min(12,max(0,edge-col-19))
-            put(4,'Mount · filesystem · capacity / used / available' if disks else 'Name',curses.A_BOLD,2,edge-3)
+            put(header+4,'Mount · filesystem · capacity / used / available' if disks else 'Name',curses.A_BOLD,2,edge-3)
             if not disks and edge >= 24:
-                put(4,'  Content' if logical else 'Allocated',curses.A_BOLD,col,9)
-                put(4,'Share',curses.A_BOLD,col+11)
+                put(header+4,'  Content' if logical else 'Allocated',curses.A_BOLD,col,9)
+                put(header+4,'Share',curses.A_BOLD,col+11)
                 if edge-col > 40:
-                    put(4,'Scan note',curses.A_BOLD,col+19+bars)
-            for y in range(4,h-4):
+                    put(header+4,'Scan note',curses.A_BOLD,col+19+bars)
+            for y in range(header+4,h-4):
                 put(y,'│',ink,edge)
                 put(y,'│',ink)
             put(h-4, '╰'+'─'*max(0,edge-1)+'╯',ink)
@@ -611,7 +623,7 @@ def ui(win, args):
                     filled = round(length*min(100,max(0,percent))/100)
                     put(y,'━'*filled,ink|curses.A_BOLD,x+2)
                     put(y,'┄'*(length-filled),curses.A_DIM,x+2+filled)
-                section(3,'System')
+                section(3,'EraseDisk Fastfetch')
                 for y in range(4,min(17,h-4)):
                     put(y,'│',ink,x)
                     put(y,'│',ink,x+panel-1)
@@ -628,7 +640,7 @@ def ui(win, args):
                     meter(13,100*used/total)
                     put(14,f'{size(used)} of {size(total)}',0,x+2,panel-4)
                 if h >= 23:
-                    put(16,'i  Full system report',accent,x+2,panel-4)
+                    put(16,'i  EraseDisk Fastfetch',accent,x+2,panel-4)
                     put(17,'╰'+'─'*(panel-2)+'╯',ink,x)
                 if h >= 32:
                     section(19,'Disk space')
@@ -658,7 +670,7 @@ def ui(win, args):
                     field(row+3,'Swap used',system.swap)
                 after_panels = row+5 if h >= 40 else max(19,select_y+len(selection)+2)
                 shortcuts = [('↑ / ↓','Move selection'),('Enter','Open folder or file'),
-                             ('c','Collapse all folders'),('/','Find a path'),('i','View system report')]
+                             ('c','Collapse all folders'),('/','Find a path'),('i','Open Fastfetch')]
                 if not args.read_only:
                     shortcuts.extend([('t','Move to Trash'),('X','Permanently delete')])
                 shortcuts.extend([('q','Quit explorer'),('?','Show all controls')])
@@ -748,8 +760,11 @@ def ui(win, args):
             left = max(1,(w-126)//2)
             width = max(8,min(w-2,124))
             tabs = ('Overview','Hardware','Storage','Network','Power')
-            put(0,'System overview',ink|curses.A_BOLD,left)
-            put(1,f'{login} @ {system.host}   ·   {system.os}   ·   {platform.machine()}',curses.A_BOLD,left)
+            if width >= 49:
+                for y,line in enumerate(robot_face(now,motion)):
+                    put(y,line,accent if y == 1 else ink,left+width-9)
+            put(0,'EraseDisk Fastfetch',ink|curses.A_BOLD,left)
+            put(1,f'{login} @ {system.host}   ·   {system.os}   ·   {platform.machine()}',curses.A_BOLD,left,width-12 if width >= 49 else width)
             tab_x = left
             for number,name in enumerate(tabs):
                 label = f' {number+1} {name} ' if w >= 58 else f' {number+1} '
@@ -793,11 +808,12 @@ def ui(win, args):
                     percent = 100*used/total
                     memory = [(f'{percent:.0f}% used',curses.A_BOLD),(gauge(percent),accent),
                               (f'{size(used)} of {size(total)}',0),(f'Swap used   {system.swap}',0)]
+                machine = inventory['Machine'] + [f'Kernel   {platform.release()}',f'Uptime   {system.uptime}']
+                height = card(height,0,width,'Machine',entries(machine))
                 panel_pair('CPU',[(cpu,curses.A_BOLD),(gauge(system.busy or 0),ink),
                            ('History   '+system.history,accent),(f'Load (1 min)   {system.load}',0)],
                            'Memory',memory)
-                panel_pair('Machine',entries(inventory['Machine']+[f'Kernel   {platform.release()}',f'Uptime   {system.uptime}']),
-                           'Processor',entries(inventory['Processor']))
+                height = card(height,0,width,'Processor',entries(inventory['Processor']))
                 panel_pair('Disk space',entries([f'{label:<12}{value}' for label,value in zip(('Capacity','Used','Available'),space.split(' / '))]),
                            'Power',entries(sensors[:3]))
             elif tab == 1:
@@ -940,7 +956,7 @@ def ui(win, args):
                 'c         Collapse all folders and select the root',
                 '/         Find a path', 'o         Open a directory', 'D         Browse mounted disks',
                 '', 'Display', 's         Sort by name or size', 'a         Switch content / allocated size',
-                'h         Show or hide dotfiles', 'r         Rescan', 'i         System information',
+                'h         Show or hide dotfiles', 'r         Rescan', 'i         EraseDisk Fastfetch',
                 '', 'File actions', 'v         Preview file', 't         Move to Trash',
                 'X         Permanently delete', '', 'Share is the percentage of the scanned root.',
                 'Allocated size counts disk blocks. Content size counts file lengths.']
@@ -976,7 +992,7 @@ def ui(win, args):
 
 
 def main():
-    parser = argparse.ArgumentParser(description='Explore Linux disk usage interactively.')
+    parser = argparse.ArgumentParser(description='EraseDisk · Browse Linux disk usage and live system information.')
     parser.add_argument('directory', nargs='?', type=Path, default=None)
     parser.add_argument('--no-motion', action='store_true', help='Disable animated transitions and scan indicator')
     parser.add_argument('--system', action='store_true', help='Browse / and traverse mounted storage (default without a directory)')
