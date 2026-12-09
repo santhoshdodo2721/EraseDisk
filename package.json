@@ -1,6 +1,6 @@
 {
   "name": "erasedisk",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "EraseDisk terminal disk explorer with a built-in Fastfetch dashboard (requires Python 3 and curses)",
   "os": [
     "linux"
@@ -16,5 +16,6 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/santhoshdodo2721/EraseDisk.git"
-  }
+  },
+  "license": "MIT"
 }

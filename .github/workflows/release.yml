@@ -52,8 +52,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if gh release view "v$VERSION" >/dev/null 2>&1; then
-            gh release upload "v$VERSION" "$TARBALL"
+          if assets=$(gh release view "v$VERSION" --json assets --jq '.assets[].name'); then
+            if grep -Fxq -- "${TARBALL##*/}" <<< "$assets"; then
+              echo "Release asset already exists."
+            else
+              gh release upload "v$VERSION" "$TARBALL"
+            fi
           else
             gh release create "v$VERSION" "$TARBALL" --target "$GITHUB_SHA" \
               --title "EraseDisk $VERSION" --generate-notes

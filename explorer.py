@@ -1119,7 +1119,7 @@ def main():
     parser.add_argument('--system', action='store_true', help='Browse / and traverse mounted storage (default without a directory)')
     parser.add_argument('--disks', action='store_true')
     parser.add_argument('--read-only', action='store_true')
-    parser.add_argument('--version', action='version', version='0.1.0')
+    parser.add_argument('--version', action='version', version='0.1.1')
     args = parser.parse_args()
     if args.system and args.directory is not None:
         parser.error('--system starts at / and takes no directory argument')
