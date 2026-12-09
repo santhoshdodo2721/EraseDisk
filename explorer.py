@@ -57,6 +57,7 @@ class Entry:
     count: int = 0
     error: str = ''
     mount_type: str = ''
+    scan_index: int = -1
 
 
 VIRTUAL_FILESYSTEMS = {
@@ -84,12 +85,13 @@ class ScanQueue(queue.Queue):
 def scan(root, out, stop, system=False):
     directories = set()
     seen = set()
-    def visit(path, parent, pending):
+    def visit(path, parent, pending, directory_entry=None):
         if stop.is_set():
             return
         node = Entry(path)
         try:
-            s = node.info = path.lstat()
+            s = node.info = (directory_entry.stat(follow_symlinks=False)
+                             if directory_entry is not None else path.lstat())
             is_dir = stat.S_ISDIR(s.st_mode)
             identity = s.st_dev, s.st_ino
             if path != root and path in boundaries and (not system or boundaries[path] in VIRTUAL_FILESYSTEMS):
@@ -101,18 +103,17 @@ def scan(root, out, stop, system=False):
                 if system and is_dir:
                     directories.add(identity)
                 node.logical = s.st_size if stat.S_ISREG(s.st_mode) else 0
-                key = s.st_dev, s.st_ino
-                if s.st_nlink == 1 or key not in seen:
+                if s.st_nlink == 1 or identity not in seen:
                     node.allocated = s.st_blocks * 512
                     if s.st_nlink > 1:
-                        seen.add(key)
+                        seen.add(identity)
                 out.put(('add', parent, node))
                 if stat.S_ISDIR(s.st_mode):
                     with os.scandir(path) as it:
                         for item in it:
                             if stop.is_set():
                                 return
-                            pending.append((path / item.name, node))
+                            pending.append((path / item.name, node, item))
                 return
         except OSError as e:
             reason = 'Access denied by Linux' if isinstance(e, PermissionError) else e.strerror or str(e)
@@ -126,14 +127,15 @@ def scan(root, out, stop, system=False):
         first_level = []
         visit(root, None, first_level)
         pending = []
-        for path, parent in first_level:
+        for path, parent, item in first_level:
             if stop.is_set():
                 return
-            visit(path, parent, pending)
+            visit(path, parent, pending, item)
         while pending:
             if stop.is_set():
                 return
-            visit(*pending.pop(), pending)
+            path, parent, item = pending.pop()
+            visit(path, parent, pending, item)
         if stop.is_set():
             return
         out.put(('done', None, None))
@@ -379,6 +381,7 @@ def ui(win, args):
     disks = args.disks
     index = 0
     viewport = 0
+    manual_refresh = False
     stop = threading.Event()
 
     events = parents = tree = done = volumes = space = None
@@ -404,10 +407,103 @@ def ui(win, args):
         events, parents, tree, done = ScanQueue(stop), {}, None, False
         volumes = mounts()
         disk_values, disk_updates, disk_started = {}, queue.SimpleQueue(), False
-        space = capacity(root)
+        space = "Reading…"
+        threading.Thread(target=read_capacities,args=([root],disk_updates,stop),daemon=True).start()
         threading.Thread(target=scan, args=(root, events, stop, args.system), daemon=True).start()
 
-    def ask(label, confirm=False):
+    def confirm_removal(node, trash):
+        yes = False
+        opened_at = time.monotonic()
+        changed_at = opened_at
+        while True:
+            height, width = win.getmaxyx()
+            if height < 8 or width < 24:
+                return False
+            span = min(66, width-2)
+            target = textwrap.wrap(clean(node.path), max(1,(span-4)//2))
+            if len(target)+7 > height:
+                return False
+            rows = len(target)+7
+            center = (height-rows)//2
+            now = time.monotonic()
+            entrance = min(1,(now-opened_at)/.22) if motion else 1
+            offset = round(5*(1-entrance)**2)
+            focus_flash = motion and now-changed_at < .14
+            top, left = min(center+offset,height-rows), (width-span)//2
+            popup = curses.newwin(rows,span,top,left)
+            popup.keypad(True)
+            popup.timeout(16 if entrance < 1 or focus_flash else -1)
+            win.touchwin()
+            win.noutrefresh()
+            popup.attrset(ink | (curses.A_BOLD if entrance < 1 else 0))
+            popup.box()
+            popup.attrset(0)
+            title = 'Move to Trash?' if trash else 'Delete permanently?'
+            popup.addstr(1,2,title,accent|curses.A_BOLD)
+            for row,line in enumerate(target,2):
+                popup.addstr(row,2,line)
+            focus = (accent if focus_flash else ink) | curses.A_REVERSE | curses.A_BOLD
+            popup.addstr(rows-4,1,'─'*(span-2),ink|curses.A_DIM)
+            popup.addstr(rows-3,span-16,'  Yes  ',focus if yes else curses.A_DIM)
+            popup.addstr(rows-3,span-8,'  No  ',focus if not yes else curses.A_DIM)
+            popup.addstr(rows-2,2,'← →   Enter   Esc',curses.A_DIM)
+            popup.noutrefresh()
+            curses.doupdate()
+            key = popup.getch()
+            if key == curses.KEY_MOUSE:
+                try:
+                    _, x, y, _, state = curses.getmouse()
+                except curses.error:
+                    continue
+                if y == top+rows-3 and state & (curses.BUTTON1_PRESSED | curses.BUTTON1_CLICKED):
+                    if left+span-16 <= x < left+span-9:
+                        return True
+                    if left+span-8 <= x < left+span-2:
+                        return False
+            elif key in (curses.KEY_LEFT,curses.KEY_RIGHT,9):
+                yes = not yes
+                changed_at = time.monotonic()
+            elif key in (10,13,curses.KEY_ENTER):
+                return yes
+            elif key in (ord('y'),ord('Y')):
+                return True
+            elif key in (27,ord('n'),ord('N')):
+                return False
+
+    removal_results = queue.SimpleQueue()
+    removing = False
+
+    def remove_in_background(node, location, ancestry, trash):
+        try:
+            remove(node, location, ancestry, trash, args.read_only)
+        except (OSError, ValueError, subprocess.SubprocessError) as exc:
+            reason = getattr(exc, 'stderr', None) or exc
+            removal_results.put((None, f'Operation failed: {reason}. Press r to refresh.'))
+        else:
+            removal_results.put((node, 'Moved to Trash' if trash else 'Removed'))
+
+    def forget_removed(node):
+        nonlocal view_key
+        parent = parents[node.path]
+        parent.children[:] = [child for child in parent.children if child is not node]
+        directories = node.directories + bool(node.info and stat.S_ISDIR(node.info.st_mode))
+        while parent is not None:
+            parent.count -= node.count+1
+            parent.directories -= directories
+            parent.logical -= node.logical
+            parent.allocated -= node.allocated
+            parent = parents[parent.path]
+        pending = [node]
+        while pending:
+            entry = pending.pop()
+            pending.extend(entry.children)
+            del parents[entry.path]
+            scanned[entry.scan_index] = None
+            expanded.discard(entry.path)
+        matches[:] = [match for match in matches if match[0].path in parents]
+        view_key = None
+
+    def ask(label):
         nonlocal h, w
         win.erase()
         value = ''
@@ -417,11 +513,6 @@ def ui(win, args):
             win.erase()
             for y, line in enumerate(lines):
                 put(y, line)
-            if confirm and len(lines)+2 > h:
-                put(0, "Enlarge the terminal to review the selection")
-                win.refresh()
-                win.getch()
-                return None
             row = min(h-1,len(lines)+1)
             put(row-1, "Enter accepts • Esc cancels")
             win.move(row, 0)
@@ -497,9 +588,15 @@ def ui(win, args):
     input_frame = False
     last_scan_update = 0
     while True:
+        if not removal_results.empty():
+            node, message = removal_results.get()
+            removing = False
+            if node is not None:
+                forget_removed(node)
+                threading.Thread(target=read_capacities,args=([root],disk_updates,stop),daemon=True).start()
         # Paint the result of a user action before spending another slice on scan events.
         frame_start = time.monotonic()
-        budget = .003 if not input_frame or frame_start-last_scan_update >= .05 else 0
+        budget = .008 if not input_frame else .003 if frame_start-last_scan_update >= .05 else 0
         if budget:
             last_scan_update = frame_start
         deadline = frame_start+budget
@@ -518,6 +615,7 @@ def ui(win, args):
                     p.error = p.error or 'Some entries excluded'
             else:
                 parents[n.path] = p
+                n.scan_index = len(scanned)
                 scanned.append(n)
                 if p:
                     p.children.append(n)
@@ -544,7 +642,7 @@ def ui(win, args):
             while searched < len(scanned) and time.monotonic() < deadline:
                 node = scanned[searched]
                 searched += 1
-                if needle in str(node.path).casefold():
+                if node is not None and needle in str(node.path).casefold():
                     if hidden or not any(part.startswith('.') for part in node.path.relative_to(root).parts):
                         matches.append((node,0))
             rows = matches
@@ -570,6 +668,8 @@ def ui(win, args):
         while not disk_updates.empty():
             path,value = disk_updates.get()
             disk_values[path] = value
+            if path == root:
+                space = value
         length = len(paths) if disks else len(rows)
         index = max(0, min(index, length-1))
         now = time.monotonic()
@@ -595,7 +695,7 @@ def ui(win, args):
             put(0,'EraseDisk',ink | curses.A_BOLD,label_x)
             put(0,f'  {scope} · {mode}',curses.A_DIM,label_x+9)
             put(1,f'Browsing  {root}',0,label_x,edge-label_x)
-            status = 'Scan complete' if done else 'Scanning'
+            status = 'Scan complete' if done else 'Rescanning disk' if manual_refresh else 'Scanning'
             if done and tree and tree.error:
                 status = 'Scan finished · partial totals'
             if motion and not done:
@@ -679,7 +779,7 @@ def ui(win, args):
                 shortcuts = [('↑ / ↓','Move selection'),('Enter','Open folder or file'),
                              ('c','Collapse all folders'),('/','Find a path'),('i','Open Fastfetch')]
                 if not args.read_only:
-                    shortcuts.extend([('t','Move to Trash'),('X','Permanently delete')])
+                    shortcuts.extend([('t','Move to Trash'),('Del','Permanently delete')])
                 shortcuts.extend([('q','Quit explorer'),('?','Show all controls')])
                 # Keep the guide above the footer, even as selection details change height.
                 room = h-3-after_panels
@@ -741,12 +841,12 @@ def ui(win, args):
                 hint = 'Select a folder to explore its contents.'
             if selected and selected.error:
                 hint = f'Scan note · {selected.error}'
-            put(h-2, message or hint, accent)
-            controls = '↑↓ Move   Enter Open   c Collapse all   / Find   i System   ? Keys   q Quit'
+            put(h-2, 'Removing item…' if removing else message or hint, accent)
+            controls = '↑↓ Move   Enter Open   c Collapse all   r Rescan   / Find   i System   ? Keys   q Quit'
             if w >= 99 and not args.read_only:
-                controls += '     t Trash   X Delete'
+                controls += '     t Trash   Del Delete'
             if help_top is not None:
-                controls = '? All controls   q Quit'
+                controls = 'r Rescan   ? All controls   q Quit'
             if finding:
                 controls = 'Type to find   ↑↓ Select   Enter Keep results   Esc Cancel'
             put(h-1,controls,ink|curses.A_BOLD)
@@ -839,6 +939,9 @@ def ui(win, args):
                 if scroll <= y < scroll+page:
                     put(5+y-scroll,value,style,left+x,span)
             put(h-1,'← → Tabs   1–5 Jump   ↑↓ Scroll   Esc Back' if w>=45 else '←→ Tabs   ↑↓ Scroll   Esc Back',accent,left)
+        # A frame with queued work should poll for input without waiting a full idle interval.
+        pending_work = not events.empty() or (searching and searched < len(scanned))
+        win.timeout(1 if pending_work else 30)
         if finding:
             try:
                 key = win.get_wch()
@@ -880,6 +983,8 @@ def ui(win, args):
             telemetry_at = -10
             details, scroll, opened = True, 0, time.monotonic()
         if k == ord('q'):
+            if removing:
+                continue
             stop.set()
             return
         if k == curses.KEY_MOUSE:
@@ -916,6 +1021,8 @@ def ui(win, args):
             expanded.symmetric_difference_update([selected.path])
             reveal, reveal_path = time.monotonic(), selected.path
         elif (disks and k == 10 and paths) or k == ord('o'):
+            if removing:
+                continue
             raw = str(paths[index]) if disks and k == 10 else ask('Directory path')
             if raw:
                 try:
@@ -957,6 +1064,10 @@ def ui(win, args):
         elif k == ord('a'):
             logical = not logical
         elif k == ord('r'):
+            if removing:
+                continue
+            manual_refresh = True
+            message = ''
             refresh()
         elif k == ord('?'):
             keys = [
@@ -966,7 +1077,7 @@ def ui(win, args):
                 '', 'Display', 's         Sort by name or size', 'a         Switch content / allocated size',
                 'h         Show or hide dotfiles', 'r         Rescan', 'i         EraseDisk Fastfetch',
                 '', 'File actions', 'v         Preview file', 't         Move to Trash',
-                'X         Permanently delete', '', 'Share is the percentage of the scanned root.',
+                'Del / X   Permanently delete', '', 'Share is the percentage of the scanned root.',
                 'Allocated size counts disk blocks. Content size counts file lengths.']
             offset = 0
             while True:
@@ -981,22 +1092,24 @@ def ui(win, args):
                     break
                 if key in (curses.KEY_DOWN,curses.KEY_UP):
                     offset = max(0,min(max(0,len(keys)-max(1,h-3)),offset+(1 if key==curses.KEY_DOWN else -1)))
-        elif k in (ord('X'), ord('t')) and selected:
-            if args.read_only or not done or selected.path == root:
-                message = 'Removal disabled for this selection or scan'
+        elif k in (curses.KEY_DC, ord('X'), ord('t')) and selected:
+            if removing:
+                continue
+            if args.read_only:
+                message = 'Read-only mode. Relaunch without --read-only to remove items.'
+                continue
+            if not done:
+                message = 'Wait for the scan to finish before removing items.'
+                continue
+            if selected.path == root:
+                message = 'Select a file or folder below the browsing root.'
                 continue
             trash = k == ord('t')
-            token = 'TRASH' if trash else 'DELETE'
-            impact = 'permanently remove' if not trash else 'move to Trash'
-            kind = stat.filemode(selected.info.st_mode) if selected.info else 'unknown type'
-            prompt = f'Type {token} to {impact} {selected.path} ({kind}, {size(amount(selected))}, {selected.count} known descendants). {selected.error}'
-            if ask(prompt, confirm=True) == token:
-                try:
-                    remove(selected, root, parents, trash, args.read_only)
-                    message = 'Moved to Trash' if trash else 'Removed'
-                except (OSError, ValueError, subprocess.SubprocessError) as e:
-                    message = f'Operation failed: {getattr(e, "stderr", None) or e}. Check refreshed contents.'
-                refresh()
+            if not confirm_removal(selected,trash):
+                message = 'Removal canceled'
+                continue
+            removing = True
+            threading.Thread(target=remove_in_background,args=(selected,root,parents,trash)).start()
 
 
 def main():

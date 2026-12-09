@@ -70,10 +70,10 @@ Press **i** for **EraseDisk Fastfetch**, the built-in animated system dashboard.
 
 Once scanning finishes, select an item and choose an action.
 
-- **t** shows a confirmation. Type `TRASH` to move the item to desktop Trash using GIO. Restore it from your desktop Trash if needed.
-- **X** shows a confirmation. Type `DELETE` to permanently remove the item. Deleting a directory includes its contents and has no undo in EraseDisk.
+- **t** opens a Yes/No dialog to move the selected item to desktop Trash using GIO. Restore it from your desktop Trash if needed.
+- **Delete** or **X** opens a Yes/No dialog for permanent removal. Deleting a directory includes its contents and has no undo in EraseDisk.
 
-Both confirmations show the selected path. The browsing root, mount points, and directories containing mounts are protected. The tree refreshes after an attempted operation.
+Review the path in the dialog. Use **← / →** and **Enter** or press **y** or **n**. **No** is selected by default, and **Esc** cancels. The tree updates in place after a successful operation. The browsing root, mount points, and directories containing mounts are protected.
 
 ## Read the size and scan columns
 
@@ -94,7 +94,7 @@ Both confirmations show the selected path. The browsing root, mount points, and 
 
 ### Inspect another drive
 
-Press **D**, select a mount, and press **Enter**. Press **o** to enter a directory path directly. Press **r** after connecting a drive or changing files outside EraseDisk. The mount selector lists filesystems already mounted by Linux.
+Press **D**, select a mount, and press **Enter**. Press **o** to enter a directory path directly. Press **r** to reread the active directory, mount list, and storage capacity from disk. Use it after connecting a drive or changing files outside EraseDisk. The mount selector lists filesystems already mounted by Linux.
 
 ### Review your machine
 
@@ -115,7 +115,7 @@ Press **i** and use **1–5** or **← / →** to switch views.
 | The file list is still filling in | Browse while the scan runs. Search covers entries discovered so far. Removal becomes available after the scan finishes |
 | A folder says **Some entries excluded** | Expand it to browse readable entries. Its total covers only scanned contents |
 | A mount has a dash in the size column | Press **Enter** to browse its directory names outside disk accounting. Press **←** for the parent or **Esc** to return |
-| Trash reports an error | Check that `gio` is installed and the filesystem supports Trash. The app reports the failure and refreshes |
+| Trash reports an error | Check that `gio` is installed and the filesystem supports Trash. The app reports the failure. Press **r** to refresh |
 | The sidebar is hidden | Widen the terminal or press **i** for the full Fastfetch screen |
 | The animation is distracting | Pass `--no-motion` at launch |
 
