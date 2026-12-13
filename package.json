@@ -1,6 +1,6 @@
 {
   "name": "erasedisk",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "EraseDisk terminal disk explorer with a built-in Fastfetch dashboard (requires Python 3 and curses)",
   "os": [
     "linux"

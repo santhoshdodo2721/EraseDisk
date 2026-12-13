@@ -813,7 +813,7 @@ def ui(win, args):
             if banner:
                 for y,line in enumerate(robot_face(now,motion)):
                     put(y,line,accent if y == 1 else ink,1)
-            put(0,'EraseDisk 0.1.1',ink | curses.A_BOLD,label_x)
+            put(0,'EraseDisk 0.1.2',ink | curses.A_BOLD,label_x)
             put(0,f'  {scope} · {mode}',curses.A_DIM,label_x+15)
             put(1,f'Browsing  {root}',0,label_x,edge-label_x)
             status = 'Scan complete' if done else 'Rescanning disk' if manual_refresh else 'Scanning'
@@ -1277,7 +1277,7 @@ def main():
     parser.add_argument('--system', action='store_true', help='Browse / and traverse mounted storage (default without a directory)')
     parser.add_argument('--disks', action='store_true')
     parser.add_argument('--read-only', action='store_true')
-    parser.add_argument('--version', action='version', version='0.1.1')
+    parser.add_argument('--version', action='version', version='0.1.2')
     args = parser.parse_args()
     if args.system and args.directory is not None:
         parser.error('--system starts at / and takes no directory argument')

@@ -1,6 +1,6 @@
 pkgbase = erasedisk
 	pkgdesc = EraseDisk terminal disk explorer with a live system dashboard
-	pkgver = 0.1.1
+	pkgver = 0.1.2
 	pkgrel = 1
 	arch = any
 	license = MIT
@@ -9,7 +9,7 @@ pkgbase = erasedisk
 	source = explorer.py
 	source = README.md
 	source = LICENSE
-	sha256sums = 3e03bfe41c8b69d486f2aecc7bfd22c6c9c43d3c98a01dffb8d78b28522efd7c
+	sha256sums = e1863a4c080010314f32bb6699502f74dc016a7aa79460f83b25f02c2f9967e0
 	sha256sums = 9a18f0075bc6fecf1c3857e2105a07761ea071c6feed9c78a3f139bc82ecf365
 	sha256sums = c3841940932d2b9e25b5baaa8a4a7a7fe32bc87566749f11862ef47806acf13b
 
