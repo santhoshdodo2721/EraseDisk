@@ -371,7 +371,7 @@ def ui(win, args):
     curses.mouseinterval(0)
     if hasattr(curses, "set_escdelay"):
         curses.set_escdelay(35)
-    win.timeout(30)
+    win.timeout(16)
     ink = accent = curses.A_BOLD
     if curses.has_colors():
         curses.start_color()
@@ -717,7 +717,7 @@ def ui(win, args):
                 threading.Thread(target=read_capacities,args=([root],disk_updates,stop),daemon=True).start()
         # Paint the result of a user action before spending another slice on scan events.
         frame_start = time.monotonic()
-        budget = .008 if not input_frame else .003 if frame_start-last_scan_update >= .05 else 0
+        budget = .016 if not input_frame else .008 if frame_start-last_scan_update >= .05 else 0
         if budget:
             last_scan_update = frame_start
         deadline = frame_start+budget
@@ -759,7 +759,7 @@ def ui(win, args):
             if key != search_key:
                 matches, searched, search_key = [], 0, key
             needle = query.casefold()
-            deadline = time.monotonic()+(.001 if input_frame else .003)
+            deadline = time.monotonic()+(.003 if input_frame else .008)
             while searched < len(scanned) and time.monotonic() < deadline:
                 node = scanned[searched]
                 searched += 1
@@ -898,10 +898,11 @@ def ui(win, args):
                     field(row+3,'Swap used',system.swap)
                 after_panels = row+5 if h >= 40 else max(19,select_y+len(selection)+2)
                 shortcuts = [('↑ / ↓','Move selection'),('Enter','Open folder or file'),
-                             ('c','Collapse all folders'),('/','Find a path'),('i','Open Fastfetch')]
+                             ('c','Collapse all'),('/','Find'),('i','Fastfetch'),
+                             ('Space','Toggle select'),('Ctrl+A','Select all visible')]
                 if not args.read_only:
-                    shortcuts.extend([('t','Move to Trash'),('Del','Permanently delete')])
-                shortcuts.extend([('q','Quit explorer'),('?','Show all controls')])
+                    shortcuts.extend([('t','Trash selected'),('Del','Sudo delete'),('X','Delete')])
+                shortcuts.extend([('q','Quit'),('?','All keys')])
                 # Keep the guide above the footer, even as selection details change height.
                 room = h-3-after_panels
                 if room >= 2:
@@ -923,6 +924,7 @@ def ui(win, args):
                 else:
                     n, depth = rows[i]
                     directory = n.info and stat.S_ISDIR(n.info.st_mode)
+                    is_selected = n.path in selected_paths
                     if directory:
                         mark = '▾ 📂' if n.path in expanded else '▸ 📁'
                     elif n.info and stat.S_ISLNK(n.info.st_mode):
@@ -930,7 +932,9 @@ def ui(win, args):
                     else:
                         mark = '  📄'
                     indent = min(depth, max(0,(edge-22)//2))
-                    name = '│ '*indent+mark+' '+(n.path.name or '/')
+                    # Show selection indicator
+                    sel_mark = ' ✓' if is_selected else ''
+                    name = '│ '*indent+mark+' '+(n.path.name or '/')+sel_mark
                     if motion and now-reveal < .35 and reveal_path and reveal_path in n.path.parents:
                         name = cells(name, max(4,int((now-reveal)*180)))
                     put(y, ' '*max(0,edge-2),focus,1)
@@ -1062,7 +1066,7 @@ def ui(win, args):
             put(h-1,'← → Tabs   1–5 Jump   ↑↓ Scroll   Esc Back' if w>=45 else '←→ Tabs   ↑↓ Scroll   Esc Back',accent,left)
         # A frame with queued work should poll for input without waiting a full idle interval.
         pending_work = not events.empty() or (searching and searched < len(scanned))
-        win.timeout(1 if pending_work else 30)
+        win.timeout(1 if pending_work else 16)
         if finding:
             try:
                 key = win.get_wch()
@@ -1192,13 +1196,15 @@ def ui(win, args):
             refresh()
         elif k == ord('?'):
             keys = [
-                'Navigation', '↑ / ↓     Select an entry', 'Enter     Expand a folder or preview a file',
-                'c         Collapse all folders and select the root',
+                'Navigation', '↑ / ↓     Select an entry', 'Enter     Expand folder or preview file',
+                'c         Collapse all folders and select root',
                 '/         Find a path', 'o         Open a directory', 'D         Browse mounted disks',
+                '', 'Selection', 'Space     Toggle select current item', 'Ctrl+A    Select all visible items',
                 '', 'Display', 's         Sort by name or size', 'a         Switch content / allocated size',
                 'h         Show or hide dotfiles', 'r         Rescan', 'i         EraseDisk Fastfetch',
-                '', 'File actions', 'v         Preview file', 't         Move to Trash',
-                'Del / X   Permanently delete', '', 'Share is the percentage of the scanned root.',
+                '', 'File actions', 'v         Preview file', 't         Move selected to Trash',
+                'Del       Sudo delete selected (prompts password)', 'X         Permanently delete selected',
+                '', 'Share is the percentage of the scanned root.',
                 'Allocated size counts disk blocks. Content size counts file lengths.']
             offset = 0
             while True:
