@@ -165,6 +165,39 @@ def remove(node, root, parents, trash, readonly):
         path.unlink()
 
 
+def remove_multiple(paths, root, trash, use_sudo=False, password=None):
+    """Remove multiple paths, optionally with sudo."""
+    protected = {root}
+    for m in mounts():
+        protected.add(m)
+        for p in m.parents:
+            protected.add(p)
+    
+    for path in paths:
+        if path in protected or root not in path.parents:
+            raise ValueError(f'Protected selection: {path}')
+        if any(m == path or path in m.parents for m in mounts()):
+            raise ValueError(f'Selection contains a mount point: {path}')
+    
+    if use_sudo and password:
+        sudo_prefix = ['sudo', '-S', '-p', '']
+        def run_sudo(cmd):
+            proc = subprocess.run(sudo_prefix + cmd, input=password + '\n', 
+                                  capture_output=True, text=True, check=True)
+            return proc
+    else:
+        def run_sudo(cmd):
+            return subprocess.run(cmd, check=True, capture_output=True)
+    
+    for path in paths:
+        if trash:
+            run_sudo(['gio', 'trash', '--', str(path)])
+        elif path.is_dir():
+            run_sudo(['rm', '-rf', str(path)])
+        else:
+            run_sudo(['rm', '-f', str(path)])
+
+
 def preview(node):
     if not node.info or not stat.S_ISREG(node.info.st_mode):
         raise ValueError('Select a regular file to preview')
@@ -383,6 +416,7 @@ def ui(win, args):
     viewport = 0
     manual_refresh = False
     stop = threading.Event()
+    selected_paths = set()
 
     events = parents = tree = done = volumes = space = None
     disk_values = disk_updates = disk_started = None
@@ -411,19 +445,53 @@ def ui(win, args):
         threading.Thread(target=read_capacities,args=([root],disk_updates,stop),daemon=True).start()
         threading.Thread(target=scan, args=(root, events, stop, args.system), daemon=True).start()
 
-    def confirm_removal(node, trash):
+    def ask_password(prompt):
+        """Prompt for sudo password in a secure curses dialog."""
+        win.erase()
+        h, w = win.getmaxyx()
+        if h < 6 or w < 40:
+            return None
+        span = min(50, w-4)
+        rows = 6
+        top, left = (h-rows)//2, (w-span)//2
+        popup = curses.newwin(rows, span, top, left)
+        popup.keypad(True)
+        popup.box()
+        popup.addstr(1, 2, prompt, accent|curses.A_BOLD)
+        popup.addstr(2, 2, 'Password:', ink)
+        popup.addstr(4, 2, 'Enter=OK  Esc=Cancel', curses.A_DIM)
+        curses.echo()
+        popup.move(3, 2)
+        popup.noutrefresh()
+        win.noutrefresh()
+        curses.doupdate()
+        try:
+            pwd = popup.getstr(3, 2, 64).decode('utf-8', errors='replace')
+        except (curses.error, UnicodeDecodeError):
+            pwd = ''
+        curses.noecho()
+        return pwd if pwd else None
+
+    def confirm_removal(paths, trash):
+        if not paths:
+            return False
         yes = False
         opened_at = time.monotonic()
         changed_at = opened_at
+        count = len(paths)
         while True:
             height, width = win.getmaxyx()
-            if height < 8 or width < 24:
+            if height < 10 or width < 24:
                 return False
             span = min(66, width-2)
-            target = textwrap.wrap(clean(node.path), max(1,(span-4)//2))
-            if len(target)+7 > height:
+            lines = [f'{count} item{"s" if count>1 else ""} selected']
+            for p in sorted(paths)[:5]:
+                lines.extend(textwrap.wrap(clean(p), max(1,(span-4)//2)))
+            if count > 5:
+                lines.append(f'... and {count-5} more')
+            if len(lines)+7 > height:
                 return False
-            rows = len(target)+7
+            rows = len(lines)+7
             center = (height-rows)//2
             now = time.monotonic()
             entrance = min(1,(now-opened_at)/.22) if motion else 1
@@ -440,7 +508,7 @@ def ui(win, args):
             popup.attrset(0)
             title = 'Move to Trash?' if trash else 'Delete permanently?'
             popup.addstr(1,2,title,accent|curses.A_BOLD)
-            for row,line in enumerate(target,2):
+            for row,line in enumerate(lines,2):
                 popup.addstr(row,2,line)
             focus = (accent if focus_flash else ink) | curses.A_REVERSE | curses.A_BOLD
             popup.addstr(rows-4,1,'─'*(span-2),ink|curses.A_DIM)
@@ -481,6 +549,59 @@ def ui(win, args):
             removal_results.put((None, f'Operation failed: {reason}. Press r to refresh.'))
         else:
             removal_results.put((node, 'Moved to Trash' if trash else 'Removed'))
+
+    def remove_multiple_in_background(paths, location, trash, use_sudo=False):
+        password = None
+        if use_sudo:
+            password = ask_password('Sudo password for protected files:')
+            if password is None:
+                removal_results.put((None, 'Sudo canceled. Operation aborted.'))
+                return
+        try:
+            remove_multiple(paths, location, trash, use_sudo, password)
+        except (OSError, ValueError, subprocess.SubprocessError) as exc:
+            reason = getattr(exc, 'stderr', None) or exc
+            removal_results.put((None, f'Operation failed: {reason}. Press r to refresh.'))
+        else:
+            removal_results.put((paths, f'Moved {len(paths)} to Trash' if trash else f'Removed {len(paths)}'))
+
+    def forget_multiple_removed(paths):
+        nonlocal view_key
+        for path in paths:
+            if path not in parents:
+                continue
+            parent = parents[path]
+            if parent:
+                parent.children[:] = [child for child in parent.children if child.path not in paths]
+            directories = 0
+            count = 0
+            logical = 0
+            allocated = 0
+            for p in paths:
+                if p in parents:
+                    node = parents[p]
+                    directories += node.directories + bool(node.info and stat.S_ISDIR(node.info.st_mode))
+                    count += node.count + 1
+                    logical += node.logical
+                    allocated += node.allocated
+            while parent is not None:
+                parent.count -= count
+                parent.directories -= directories
+                parent.logical -= logical
+                parent.allocated -= allocated
+                parent = parents.get(parent.path)
+            for p in paths:
+                if p in parents:
+                    pending = [parents[p]]
+                    while pending:
+                        entry = pending.pop()
+                        pending.extend(entry.children)
+                        del parents[entry.path]
+                        scanned[entry.scan_index] = None
+                        expanded.discard(entry.path)
+            matches[:] = [match for match in matches if match[0].path in parents]
+            selected_paths.clear()
+            view_key = None
 
     def forget_removed(node):
         nonlocal view_key
@@ -692,8 +813,8 @@ def ui(win, args):
             if banner:
                 for y,line in enumerate(robot_face(now,motion)):
                     put(y,line,accent if y == 1 else ink,1)
-            put(0,'EraseDisk',ink | curses.A_BOLD,label_x)
-            put(0,f'  {scope} · {mode}',curses.A_DIM,label_x+9)
+            put(0,'EraseDisk 0.1.1',ink | curses.A_BOLD,label_x)
+            put(0,f'  {scope} · {mode}',curses.A_DIM,label_x+15)
             put(1,f'Browsing  {root}',0,label_x,edge-label_x)
             status = 'Scan complete' if done else 'Rescanning disk' if manual_refresh else 'Scanning'
             if done and tree and tree.error:
@@ -1092,7 +1213,7 @@ def ui(win, args):
                     break
                 if key in (curses.KEY_DOWN,curses.KEY_UP):
                     offset = max(0,min(max(0,len(keys)-max(1,h-3)),offset+(1 if key==curses.KEY_DOWN else -1)))
-        elif k in (curses.KEY_DC, ord('X'), ord('t')) and selected:
+        elif k in (curses.KEY_DC, ord('X'), ord('t')) and (selected or selected_paths):
             if removing:
                 continue
             if args.read_only:
@@ -1101,15 +1222,52 @@ def ui(win, args):
             if not done:
                 message = 'Wait for the scan to finish before removing items.'
                 continue
-            if selected.path == root:
+            
+            # Build list of paths to remove
+            paths_to_remove = set(selected_paths)
+            if selected and selected.path != root and root in selected.path.parents:
+                paths_to_remove.add(selected.path)
+            
+            # Filter out protected paths
+            protected_paths = {p for p in paths_to_remove if p == root or root not in p.parents}
+            paths_to_remove -= protected_paths
+            
+            if not paths_to_remove:
                 message = 'Select a file or folder below the browsing root.'
                 continue
+            
             trash = k == ord('t')
-            if not confirm_removal(selected,trash):
+            use_sudo = k == curses.KEY_DC  # Delete key = use sudo
+            
+            if not confirm_removal(paths_to_remove, trash):
                 message = 'Removal canceled'
                 continue
+            
             removing = True
-            threading.Thread(target=remove_in_background,args=(selected,root,parents,trash)).start()
+            if len(paths_to_remove) == 1 and not use_sudo:
+                # Single item without sudo - use original path
+                threading.Thread(target=remove_in_background, 
+                                args=(selected, root, parents, trash)).start()
+            else:
+                # Multiple items or sudo - use new multi-remove
+                threading.Thread(target=remove_multiple_in_background,
+                                args=(paths_to_remove, root, trash, use_sudo)).start()
+
+        elif k == ord(' ') and selected and not finding and not disks:
+            # Space to toggle multi-selection
+            if selected.path != root and root in selected.path.parents:
+                if selected.path in selected_paths:
+                    selected_paths.remove(selected.path)
+                else:
+                    selected_paths.add(selected.path)
+                message = f'{len(selected_paths)} item{"s" if len(selected_paths)!=1 else ""} selected'
+
+        elif k == 1 and selected and not finding and not disks:  # Ctrl+A
+            # Select all visible items
+            for n, _ in rows:
+                if n.path != root and root in n.path.parents:
+                    selected_paths.add(n.path)
+            message = f'{len(selected_paths)} items selected'
 
 
 def main():

@@ -14,5 +14,5 @@ package() {
   install -Dm644 "$srcdir/README.md" "$pkgdir/usr/share/doc/$pkgname/README.md"
 }
 sha256sums=('3e03bfe41c8b69d486f2aecc7bfd22c6c9c43d3c98a01dffb8d78b28522efd7c'
-            '357b2250a5f0208a3d6badb467419407476e6f5f7a992d812e706173175dd8bd'
+            '9a18f0075bc6fecf1c3857e2105a07761ea071c6feed9c78a3f139bc82ecf365'
             'c3841940932d2b9e25b5baaa8a4a7a7fe32bc87566749f11862ef47806acf13b')

@@ -26,6 +26,8 @@ npm install -g erasedisk
 EraseDisk --read-only
 ```
 
+The public npm package is `erasedisk`. The scoped name `@santhoshdodo2721/erasedisk` is hosted on GitHub Packages and returns a 404 when requested from npmjs.org. Use `npm install erasedisk@0.1.1` to install that specific public release.
+
 [EraseDisk on npm](https://www.npmjs.com/package/erasedisk)
 
 ## Run from source

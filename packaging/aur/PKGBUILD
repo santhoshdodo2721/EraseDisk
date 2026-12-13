@@ -1,0 +1,27 @@
+pkgname=erasedisk
+pkgver=0.1.1
+pkgrel=1
+pkgdesc='Terminal disk usage explorer with a live system dashboard'
+arch=(any)
+license=(MIT)
+url='https://github.com/santhoshdodo2721/EraseDisk'
+depends=(python)
+optdepends=('glib2: desktop Trash support via gio')
+_commit=96ccf49
+source=(
+  LICENSE
+  "explorer.py::https://raw.githubusercontent.com/santhoshdodo2721/EraseDisk/$_commit/explorer.py"
+  "README.md::https://raw.githubusercontent.com/santhoshdodo2721/EraseDisk/$_commit/README.md"
+  "erasedisk-demo.png::https://raw.githubusercontent.com/santhoshdodo2721/EraseDisk/$_commit/docs/erasedisk-demo.png"
+)
+
+package() {
+  install -Dm644 "$srcdir/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm755 "$srcdir/explorer.py" "$pkgdir/usr/bin/EraseDisk"
+  install -Dm644 "$srcdir/README.md" "$pkgdir/usr/share/doc/$pkgname/README.md"
+  install -Dm644 "$srcdir/erasedisk-demo.png" "$pkgdir/usr/share/doc/$pkgname/docs/erasedisk-demo.png"
+}
+sha256sums=('c3841940932d2b9e25b5baaa8a4a7a7fe32bc87566749f11862ef47806acf13b'
+            '3e03bfe41c8b69d486f2aecc7bfd22c6c9c43d3c98a01dffb8d78b28522efd7c'
+            '357b2250a5f0208a3d6badb467419407476e6f5f7a992d812e706173175dd8bd'
+            '0547c6a9e7618ece154290fdf0c9519e756f23fad5eb0425e1777f9a0ca82dfe')

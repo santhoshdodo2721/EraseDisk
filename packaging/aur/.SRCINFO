@@ -1,0 +1,19 @@
+pkgbase = erasedisk
+	pkgdesc = Terminal disk usage explorer with a live system dashboard
+	pkgver = 0.1.0
+	pkgrel = 1
+	url = https://github.com/santhoshdodo2721/EraseDisk
+	arch = any
+	license = MIT
+	depends = python
+	optdepends = glib2: desktop Trash support via gio
+	source = LICENSE
+	source = explorer.py::https://raw.githubusercontent.com/santhoshdodo2721/EraseDisk/d18fa915df2f4a21811d024c6b73bf14bfe91edb/explorer.py
+	source = README.md::https://raw.githubusercontent.com/santhoshdodo2721/EraseDisk/d18fa915df2f4a21811d024c6b73bf14bfe91edb/README.md
+	source = erasedisk-demo.png::https://raw.githubusercontent.com/santhoshdodo2721/EraseDisk/d18fa915df2f4a21811d024c6b73bf14bfe91edb/docs/erasedisk-demo.png
+	sha256sums = c3841940932d2b9e25b5baaa8a4a7a7fe32bc87566749f11862ef47806acf13b
+	sha256sums = e97761d261ec2d9058cd5de16660e4bc2fa2dae2ab1ace55ae3fc50a34d7f722
+	sha256sums = 95bfc26ff0be74bc1c236cd77b938545eb6a875549ab3da5d3083f3a0ac9e9e9
+	sha256sums = 0547c6a9e7618ece154290fdf0c9519e756f23fad5eb0425e1777f9a0ca82dfe
+
+pkgname = erasedisk

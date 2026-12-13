@@ -1,4 +1,4 @@
-pkgbase = disk-explorer
+pkgbase = erasedisk
 	pkgdesc = EraseDisk terminal disk explorer with a live system dashboard
 	pkgver = 0.1.1
 	pkgrel = 1
@@ -10,7 +10,7 @@ pkgbase = disk-explorer
 	source = README.md
 	source = LICENSE
 	sha256sums = 3e03bfe41c8b69d486f2aecc7bfd22c6c9c43d3c98a01dffb8d78b28522efd7c
-	sha256sums = 357b2250a5f0208a3d6badb467419407476e6f5f7a992d812e706173175dd8bd
+	sha256sums = 9a18f0075bc6fecf1c3857e2105a07761ea071c6feed9c78a3f139bc82ecf365
 	sha256sums = c3841940932d2b9e25b5baaa8a4a7a7fe32bc87566749f11862ef47806acf13b
 
-pkgname = disk-explorer
+pkgname = erasedisk
