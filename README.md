@@ -1,12 +1,18 @@
 # EraseDisk
 
-EraseDisk is an interactive Linux terminal app for finding what takes up disk space. Browse your filesystem, search scanned paths, preview files, and remove selected items. A live system dashboard sits alongside the file tree.
+EraseDisk is an interactive Linux terminal app for finding what takes up disk space. Browse your filesystem, search scanned paths, preview files, and remove selected items. The built-in Fastfetch dashboard shows live hardware and system readings.
 
-## Terminal interface
+[![Animated npm install badge for EraseDisk](docs/npm-install.gif)](https://www.npmjs.com/package/erasedisk)
 
-![EraseDisk demo showing the Linux root tree with icons, allocated sizes, share bars, and scan notes](docs/erasedisk-demo.png)
+[![npm version](https://img.shields.io/npm/v/erasedisk?label=npm)](https://www.npmjs.com/package/erasedisk) [![Monthly npm downloads](https://img.shields.io/npm/dm/erasedisk)](https://www.npmjs.com/package/erasedisk) [![MIT license](https://img.shields.io/badge/license-MIT-74e2da)](LICENSE)
 
-This demo capture shows an earlier build of the whole-system tree. The current release has the compact EraseDisk header, blinking robot, and **EraseDisk Fastfetch** dashboard. Values come from the computer running the app.
+[Install](#install-with-npm) · [Controls](#browse-search-and-inspect) · [File removal](#remove-files-or-folders) · [Fastfetch](#review-your-machine) · [Troubleshooting](#troubleshooting)
+
+## Terminal demo
+
+![EraseDisk terminal recording showing folder navigation, live search, a canceled file deletion, and Fastfetch](docs/erasedisk-demo.gif)
+
+The loop runs against a disposable demo folder and cancels the deletion. [Open the static screenshot](docs/erasedisk-demo.png) for a motion-free view.
 
 ## Install with npm
 
@@ -26,9 +32,16 @@ npm install -g erasedisk
 EraseDisk --read-only
 ```
 
-The public npm package is `erasedisk`. The scoped name `@santhoshdodo2721/erasedisk` is hosted on GitHub Packages and returns a 404 when requested from npmjs.org. Use `npm install erasedisk@0.1.1` to install that specific public release.
+### Update or uninstall
 
-[EraseDisk on npm](https://www.npmjs.com/package/erasedisk)
+Use the same install location you originally chose. Run local commands from the installation folder.
+
+| Installation | Update | Uninstall |
+| --- | --- | --- |
+| Local npm | `npm install erasedisk@latest` | `npm uninstall erasedisk` |
+| Global npm | `npm install -g erasedisk@latest` | `npm uninstall -g erasedisk` |
+
+For a specific release, use `npm install erasedisk@VERSION`. Check the installed version with `npm exec -- EraseDisk --version` (local) or `EraseDisk --version` (global). [EraseDisk on npm](https://www.npmjs.com/package/erasedisk)
 
 ## Run from source
 
@@ -57,6 +70,7 @@ On Arch Linux, run `makepkg -si` from the repository to install the native packa
 | --- | --- |
 | **↑ / ↓** or **j / k** | Move through tree entries |
 | **Enter** | Expand or collapse a folder, or preview a regular file |
+| **Space** / **Ctrl+A** | Toggle selection for the current item or select all visible items |
 | **v** | Preview up to 64 KiB as text or hexadecimal |
 | **/** | Search scanned paths, including collapsed folders. Use **↑ / ↓** to select matches and **Enter** to keep the filter |
 | **Esc** | Leave a preview, cancel editing Find, or clear an active filter |
@@ -70,12 +84,13 @@ Press **i** for **EraseDisk Fastfetch**, the built-in animated system dashboard.
 
 ## Remove files or folders
 
-Once scanning finishes, select an item and choose an action.
+Once scanning finishes, highlight an item or mark multiple items with **Space**, then choose an action. The current highlight is also included when it is eligible. Start with `--read-only` if you only want to inspect files.
 
 - **t** opens a Yes/No dialog to move the selected item to desktop Trash using GIO. Restore it from your desktop Trash if needed.
-- **Delete** or **X** opens a Yes/No dialog for permanent removal. Deleting a directory includes its contents and has no undo in EraseDisk.
+- **X** opens a Yes/No dialog for permanent removal under your current account. Deleting a directory includes its contents and has no undo in EraseDisk.
+- **Delete** requests elevated permanent removal via `sudo` after confirmation.
 
-Review the path in the dialog. Use **← / →** and **Enter** or press **y** or **n**. **No** is selected by default, and **Esc** cancels. The tree updates in place after a successful operation. The browsing root, mount points, and directories containing mounts are protected.
+Review the path in the dialog. Use **← / →** and **Enter** or press **y** or **n**. You can also click either button. **No** is selected by default, and **Esc** cancels. The tree updates in place after a successful operation. The browsing root, mount points, and directories containing mounts are protected.
 
 ## Read the size and scan columns
 
@@ -110,7 +125,7 @@ Press **i** and use **1–5** or **← / →** to switch views.
 | Network | Interface state and cumulative received and sent bytes |
 | Power | Battery, power supply, and temperature readings Linux exposes |
 
-### Troubleshooting
+## Troubleshooting
 
 | What you see | What to do |
 | --- | --- |
@@ -118,9 +133,15 @@ Press **i** and use **1–5** or **← / →** to switch views.
 | A folder says **Some entries excluded** | Expand it to browse readable entries. Its total covers only scanned contents |
 | A mount has a dash in the size column | Press **Enter** to browse its directory names outside disk accounting. Press **←** for the parent or **Esc** to return |
 | Trash reports an error | Check that `gio` is installed and the filesystem supports Trash. The app reports the failure. Press **r** to refresh |
+| `EraseDisk: command not found` | For a local install, run `npm exec -- EraseDisk` in the install folder. For a global install, check that the npm global bin directory is on your PATH |
+| npm returns **404** | Install `erasedisk` from npmjs.org using the unscoped name shown above |
 | The sidebar is hidden | Widen the terminal or press **i** for the full Fastfetch screen |
 | The animation is distracting | Pass `--no-motion` at launch |
 
 ## Build packages and run tests
 
 Run `python3 -m unittest discover -s tests` to run the test suite. Use `npm pack` to create a local npm tarball or `makepkg` on Arch Linux to build a local package. Both packages provide the `EraseDisk` command.
+
+## License
+
+EraseDisk is released under the [MIT License](LICENSE).
